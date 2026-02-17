@@ -1,0 +1,7 @@
+.env
+*.pdf
+*.epub
+*.md
+!CLAUDE.md
+!README.md
+/pdf-ocr
