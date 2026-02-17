@@ -1,5 +1,7 @@
 # pdf-mistral-ocr
 
+[繁體中文說明](README_zh_TW.md)
+
 Convert scanned PDF books to Markdown text with embedded images using [Mistral OCR](https://docs.mistral.ai/capabilities/document_ai/basic_ocr).
 
 Built for digitizing Chinese-language scanned books, but works with any language Mistral OCR supports.
