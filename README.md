@@ -1,78 +1,131 @@
-# PDF-OCR 工具
+# pdf-mistral-ocr
 
-將掃描版 PDF 書籍透過 Mistral OCR 轉換為 Markdown 文字檔，同時提取書中圖片。
+Convert scanned PDF books to Markdown text with embedded images using [Mistral OCR](https://docs.mistral.ai/capabilities/document_ai/basic_ocr).
 
-## 安裝
+Built for digitizing Chinese-language scanned books, but works with any language Mistral OCR supports.
 
-需要 Go 1.21+。
+將掃描版 PDF 書籍透過 Mistral OCR 轉換為 Markdown 文字檔，同時提取書中圖片。專為中文掃描書籍設計，亦支援 Mistral OCR 所支援的任何語言。
+
+## Features
+
+- **Automatic PDF chunking** — splits large PDFs into ≤100-page chunks (Mistral API limit), processes them sequentially
+- **Incremental saving** — output is written after each chunk, so interrupted runs don't lose progress
+- **Image extraction** — extracts embedded images from the PDF and saves them alongside the Markdown
+- **Graceful error handling** — failed chunks are marked with `<!-- SKIPPED -->` instead of aborting the entire job
+
+## Requirements
+
+- Go 1.21+
+- A [Mistral AI](https://console.mistral.ai/) API key with OCR access
+
+## Installation
 
 ```bash
+git clone https://github.com/soanseng/pdf-mistral-ocr.git
+cd pdf-mistral-ocr
 make build
 ```
 
-其他 Make 指令：
+This produces a `pdf-ocr` binary in the project root.
+
+## Configuration
+
+Create a `.env` file in the project root (see `.env.example`):
+
+```
+MISTRAL_API_KEY=your-api-key-here
+```
+
+Get your API key from the [Mistral AI Console](https://console.mistral.ai/).
+
+You can also export it directly:
 
 ```bash
-make test    # 執行測試
-make clean   # 清除編譯產物
+export MISTRAL_API_KEY=your-api-key-here
 ```
 
-## 設定
+## Usage
 
-在專案根目錄建立 `.env` 檔案：
-
-```
-MISTRAL_API_KEY=你的API金鑰
-```
-
-API 金鑰從 [Mistral AI 控制台](https://console.mistral.ai/) 取得。
-
-## 使用方式
-
-### 基本用法
+### Basic
 
 ```bash
-./pdf-ocr -input "書名.pdf"
+./pdf-ocr -input "book.pdf"
 ```
 
-輸出檔案預設為 `書名.md`，圖片存放在 `書名_images/` 目錄。
+Output defaults to `book.md` with images in `book_images/`.
 
-### 指定輸出檔案
+### Specify output path
 
 ```bash
-./pdf-ocr -input "書名.pdf" -output "輸出.md"
+./pdf-ocr -input "book.pdf" -output "output/book.md"
 ```
 
-圖片會存放在 `輸出_images/` 目錄。
+Images are saved to `output/book_images/`.
 
-## 參數說明
+### Use a different model
 
-| 參數 | 預設值 | 說明 |
-|------|--------|------|
-| `-input` | （必填） | PDF 檔案路徑 |
-| `-output` | `<輸入檔名>.md` | 輸出 Markdown 檔案路徑 |
-| `-model` | `mistral-ocr-latest` | Mistral OCR 模型 |
+```bash
+./pdf-ocr -input "book.pdf" -model "mistral-ocr-latest"
+```
 
-## 輸出結構
+### CLI flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-input` | (required) | Path to the input PDF file |
+| `-output` | `<input-name>.md` | Path to the output Markdown file |
+| `-model` | `mistral-ocr-latest` | Mistral OCR model name |
+
+### Output structure
 
 ```
-書名.md                # Markdown 文字，圖片以相對路徑引用
-書名_images/           # 從 PDF 提取的圖片
+book.md                 # Markdown with page markers and relative image paths
+book_images/            # Extracted images
 ├── img-0.jpeg
 ├── img-1.jpeg
 └── ...
 ```
 
-## 轉換為 EPUB
+Each chunk is wrapped with HTML comments indicating the page range:
 
-輸出的 Markdown + 圖片可直接用 pandoc 轉為 EPUB：
+```markdown
+<!-- Pages 1-100 -->
 
-```bash
-pandoc 書名.md -o 書名.epub --resource-path=.
+(OCR content here)
+
+<!-- Pages 101-200 -->
+
+(OCR content here)
 ```
 
-## 注意事項
+### Convert to EPUB
 
-- 程式會自動將超過 100 頁的 PDF 分割成多個區塊處理
-- 處理過程中每完成一個區塊會自動存檔，中斷不會遺失進度
-- 遇到 API 錯誤的頁面會自動跳過並標記 `<!-- SKIPPED -->`
+The output Markdown + images can be converted to EPUB using pandoc:
+
+```bash
+pandoc book.md -o book.epub --resource-path=.
+```
+
+## How it works
+
+1. **Split** — Large PDFs are split into ≤100-page chunks using [pdfcpu](https://github.com/pdfcpu/pdfcpu)
+2. **Encode** — Each chunk is base64-encoded and sent to the Mistral OCR API
+3. **Extract** — The API returns Markdown text and base64-encoded images per page
+4. **Save** — Images are decoded and saved to disk; Markdown image references are rewritten to relative paths
+5. **Concatenate** — All chunks are merged into a single Markdown file with page markers
+
+## Development
+
+```bash
+make build    # Build the binary
+make test     # Run tests with race detection
+make clean    # Remove the binary
+```
+
+## License
+
+MIT
+
+---
+
+將掃描版 PDF 書籍透過 Mistral OCR 轉換為 Markdown 文字檔。自動分割大型 PDF、提取圖片、斷點續傳。
